@@ -1,14 +1,14 @@
 name: build-capture
 on:
-  push:
-    branches: [master]
-    paths:
-      - 'capture/**'
-      - '.github/workflows/build-capture.yml'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner label. Woodpecker's ci-route sets it (infra ci/route).
+        type: string
+        default: ubuntu-latest
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     permissions:
       packages: write
       contents: read
