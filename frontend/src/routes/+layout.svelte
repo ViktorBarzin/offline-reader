@@ -24,10 +24,10 @@
 
 	async function startAnalytics(): Promise<void> {
 		try {
-			startTelemetry({ me: await api.me() });
+			await startTelemetry({ me: await api.me() });
 		} catch (err) {
 			// The SSO session has gone, or there is no network: start from what was remembered.
-			startTelemetry(err instanceof AuthWallError ? { signedOut: true } : { offline: true });
+			await startTelemetry(err instanceof AuthWallError ? { signedOut: true } : { offline: true });
 		}
 	}
 

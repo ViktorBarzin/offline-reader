@@ -92,7 +92,11 @@ client that sends the PWA's own events to `/_t/e/` with offline-reader's Write k
 - `visitorHeaders()` now comes from the package. It returns `{}` until `initTelemetry` has run,
   so the first `GET /api/me` and the Library list of a start carry no `X-Visitor-Id`. The calls
   that send server events come from taps after that.
-- The PWA has no browser error reporting; errors stay backend-only.
+- Browser errors (2026-12-04): with `SENTRY_BROWSER_DSN` set, `GET /api/me` hands the PWA
+  `telemetry.dsn`, the public key of offline-reader's web project in GlitchTip (project 6), and
+  the package starts `@sentry/browser`, which posts through the same-origin `/_t/x/`. The DSN is
+  remembered with the other settings, and the SDK loads as its own precached chunk only then.
+  The server's `SENTRY_DSN` never reaches the browser.
 
 Browser events record what only the device sees. None repeats a server event:
 

@@ -93,7 +93,19 @@ def test_me_hands_the_browser_the_write_key_while_events_are_on(client: TestClie
     assert response.json()["telemetry"] == {
         "write_key": PRODUCTION["TELEMETRY_WRITE_KEY"],
         "release": __version__,
+        "dsn": None,
     }
+
+
+def test_me_hands_the_browser_its_own_dsn(client: TestClient) -> None:
+    browser_dsn = "https://public-key@offline-reader.viktorbarzin.me/_t/x/6"
+    env = {**PRODUCTION, "SENTRY_BROWSER_DSN": browser_dsn}
+    assert product_events.start(env, client=FakeEvents()) is True
+    try:
+        response = client.get("/api/me", headers=auth("viktor"))
+    finally:
+        product_events.stop()
+    assert response.json()["telemetry"]["dsn"] == browser_dsn
 
 
 def test_me_hands_out_no_write_key_outside_production(client: TestClient) -> None:

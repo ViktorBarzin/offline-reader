@@ -12,7 +12,14 @@ router = APIRouter(prefix="/me", tags=["me"])
 @router.get("", response_model=MeOut)
 async def me(request: Request, username: str = Depends(current_username)) -> MeOut:
     """The signed-in username, their Person id (Authentik ``uid``) when known, and
-    the Write key the PWA's own events go with while events are on."""
+    the Write key and browser DSN the PWA's own events and errors go with while
+    events are on."""
     write_key = product_events.browser_write_key()
-    telemetry = BrowserTelemetryOut(write_key=write_key, release=__version__) if write_key else None
+    telemetry = (
+        BrowserTelemetryOut(
+            write_key=write_key, release=__version__, dsn=product_events.browser_dsn()
+        )
+        if write_key
+        else None
+    )
     return MeOut(username=username, person_id=person_id(request.scope), telemetry=telemetry)

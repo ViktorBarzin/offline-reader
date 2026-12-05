@@ -24,6 +24,8 @@ export interface Capture {
 export interface BrowserTelemetry {
 	write_key: string;
 	release: string;
+	/** GlitchTip's DSN for the PWA's errors; absent or null leaves them unreported. */
+	dsn?: string | null;
 }
 
 /**

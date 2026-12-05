@@ -10,6 +10,9 @@ the environment:
   Service inside the cluster).
 - ``TELEMETRY_ENVIRONMENT``: only ``production`` sends anything.
 - ``SENTRY_DSN``: GlitchTip's DSN for offline-reader. Unset means no reports.
+- ``SENTRY_BROWSER_DSN``: the PWA's own DSN (the public key of the web
+  project), handed to it by ``GET /api/me``. Unset means the PWA reports no
+  errors. Never the server's ``SENTRY_DSN``.
 
 Each event names the Person by the request's Authentik ``uid``, and its
 anonymousId is the browser's Rybbit visitor id from ``X-Visitor-Id``
@@ -60,6 +63,7 @@ SHORTCUT_ANONYMOUS_ID = "ios-shortcut"
 
 #: The Write key while events are on, for the PWA's own events (``browser_write_key``).
 _browser_write_key: str | None = None
+_browser_dsn: str | None = None
 
 #: Where a Capture was asked for: the PWA, or the iOS Shortcut's /api/ingest.
 Source = Literal["web", "shortcut"]
@@ -97,15 +101,17 @@ def start(env: Mapping[str, str], *, client: telemetry.EventClient | None = None
         stop()
         return False
     logger.info("product events %s", "on" if sender.enabled else "off (not production)")
-    global _browser_write_key
+    global _browser_write_key, _browser_dsn
     _browser_write_key = write_key if sender.enabled else None
+    _browser_dsn = (env.get("SENTRY_BROWSER_DSN", "").strip() or None) if sender.enabled else None
     return sender.enabled
 
 
 def stop() -> None:
     """Send nothing from here on. For tests, and a start that cannot send."""
-    global _browser_write_key
+    global _browser_write_key, _browser_dsn
     _browser_write_key = None
+    _browser_dsn = None
     telemetry.configure(app=APP, write_key="", release="0", environment="dev")
 
 
@@ -116,6 +122,15 @@ def browser_write_key() -> str | None:
     pipeline, which accepts browser events from production hosts only.
     """
     return _browser_write_key
+
+
+def browser_dsn() -> str | None:
+    """The DSN the PWA reports its own errors to, or None while events are off.
+
+    It is the public key of offline-reader's web project in GlitchTip, never
+    the server's DSN.
+    """
+    return _browser_dsn
 
 
 def flush() -> None:

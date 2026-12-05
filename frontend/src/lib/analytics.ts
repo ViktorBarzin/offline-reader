@@ -17,6 +17,10 @@
  * the SSO wall resets the Person. `visitorHeaders` puts the script's visitor id
  * on every API call, so the backend's events join the same Rybbit user.
  *
+ * When the answer carries a `dsn` (the public key of offline-reader's web
+ * project in GlitchTip), the PWA's errors go there through `/_t/x/`. The
+ * Sentry SDK (`./sentry`) loads as its own chunk, and only then.
+ *
  * Browser events are for what only the device sees. The server already sends
  * `capture.*` and `download.started`; nothing here repeats them.
  */
@@ -48,9 +52,9 @@ function remembered(storage: SettingsStorage | undefined): BrowserTelemetry | nu
 		if (!raw) return null;
 		const value: unknown = JSON.parse(raw);
 		if (typeof value !== 'object' || value === null) return null;
-		const { write_key, release } = value as Record<string, unknown>;
+		const { write_key, release, dsn } = value as Record<string, unknown>;
 		return typeof write_key === 'string' && typeof release === 'string'
-			? { write_key, release }
+			? { write_key, release, dsn: typeof dsn === 'string' ? dsn : null }
 			: null;
 	} catch {
 		return null;
@@ -70,20 +74,24 @@ function remember(storage: SettingsStorage | undefined, settings: BrowserTelemet
  * Start telemetry for this page from `GET /api/me`'s answer. True when started.
  * A live answer is the truth: no settings in it means the server has events off.
  */
-export function startTelemetry(
+export async function startTelemetry(
 	answer: MeAnswer,
 	storage: SettingsStorage | undefined = globalThis.localStorage
-): boolean {
+): Promise<boolean> {
 	const me = 'me' in answer ? answer.me : null;
 	if (me) remember(storage, me.telemetry);
 	const settings = me ? me.telemetry : remembered(storage);
 	if (!settings) return false;
+	const dsn = settings.dsn ?? undefined;
 	initTelemetry({
 		writeKey: settings.write_key,
 		siteId: SITE_ID,
 		release: settings.release,
 		productionHosts: PRODUCTION_HOSTS,
-		personId: me?.person_id ?? undefined
+		personId: me?.person_id ?? undefined,
+		dsn,
+		// A chunk that cannot load (offline, mid-deploy) leaves only error reports off.
+		sentry: dsn ? await import('./sentry').catch(() => undefined) : undefined
 	});
 	if ('signedOut' in answer || (me && !me.person_id)) reset();
 	return true;

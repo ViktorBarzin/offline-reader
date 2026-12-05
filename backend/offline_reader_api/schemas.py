@@ -70,6 +70,8 @@ class BrowserTelemetryOut(BaseModel):
 
     write_key: str
     release: str
+    # The browser DSN (GlitchTip's offline-reader web project); None leaves error reports off.
+    dsn: str | None = None
 
 
 class MeOut(BaseModel):
