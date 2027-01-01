@@ -12,8 +12,20 @@ jobs:
     permissions:
       packages: write
       contents: read
+    # Shares build.yml's release group: whichever runs first tags the commit,
+    # and the other reads the same version back.
+    concurrency:
+      group: release-${{ github.repository }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
+      # The commit's vX.Y.Z (ViktorBarzin/actions, release), the same one the
+      # app image gets.
+      - id: release
+        uses: ViktorBarzin/actions/release@v1.1.0
+        with:
+          forgejo-token: ${{ secrets.FORGEJO_GIT_TOKEN }}
+          forgejo-repo: viktor/offline-reader
       # On the homelab fallback runner (runner=homelab) the image builds on the
       # cluster's shared buildkitd, whose layer cache stays on its own disk
       # (infra stacks/woodpecker/buildkitd.tf), so no cache crosses the
@@ -35,5 +47,6 @@ jobs:
           provenance: false
           platforms: linux/amd64
           tags: |
+            ghcr.io/viktorbarzin/offline-reader-capture:${{ steps.release.outputs.version }}
             ghcr.io/viktorbarzin/offline-reader-capture:latest
             ghcr.io/viktorbarzin/offline-reader-capture:${{ github.sha }}
